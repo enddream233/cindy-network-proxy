@@ -1,0 +1,81 @@
+{
+  "name": "Network Proxy",
+  "description": "Configure HTTP/HTTPS/SOCKS5 proxy, bypass rules, HTTP/1.1 compatibility, and Node.js mirror in the Cindy sidebar, with connectivity testing and user environment application.",
+  "whenToUse": "Use when configuring, inspecting, or testing network proxy (HTTP/HTTPS/SOCKS5), bypass rules (NO_PROXY), HTTP/1.1 compatibility, or Node.js download mirror.",
+  "tools": {
+    "get_proxy_status": {
+      "description": "Read saved proxy configuration, presets, system proxy settings, and current user/process proxy environment variables."
+    },
+    "save_proxy_config": {
+      "description": "Validate and save proxy configuration and presets to plugin storage without modifying OS environment variables.",
+      "parameters": {
+        "/properties/http1Compat": {
+          "title": "HTTP/1.1 compatibility",
+          "description": "Whether HTTP/1.1 compatibility mode is enabled"
+        },
+        "/properties/proxyUrl": {
+          "title": "Proxy URL",
+          "description": "HTTP, HTTPS, SOCKS, SOCKS4a, SOCKS5, or SOCKS5h proxy URL, or empty to use system defaults"
+        },
+        "/properties/bypassRules": {
+          "title": "Bypass rules",
+          "description": "Hosts or CIDRs separated by commas, semicolons, or newlines"
+        },
+        "/properties/nodeMirror": {
+          "title": "Node.js mirror",
+          "description": "Optional mirror URL for nodejs.org/dist"
+        },
+        "/properties/activePresetId": {
+          "title": "Active preset ID",
+          "description": "Identifier of the currently selected preset"
+        },
+        "/properties/presets": {
+          "title": "Presets",
+          "description": "Saved custom presets"
+        }
+      }
+    },
+    "apply_proxy_env": {
+      "description": "Apply or clear user-level proxy environment variables (HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY, NODEJS_ORG_MIRROR) and generate shell/launch snippets.",
+      "parameters": {
+        "/properties/action": {
+          "title": "Action",
+          "description": "apply to write user environment variables, clear to remove proxy environment variables"
+        },
+        "/properties/http1Compat": {
+          "title": "HTTP/1.1 compatibility",
+          "description": "Whether to include --disable-http2 in generated Cindy launch flags"
+        },
+        "/properties/proxyUrl": {
+          "title": "Proxy URL",
+          "description": "Proxy URL to apply; defaults to saved plugin configuration when omitted"
+        },
+        "/properties/bypassRules": {
+          "title": "Bypass rules",
+          "description": "Bypass rules to normalize into NO_PROXY; defaults to saved configuration when omitted"
+        },
+        "/properties/nodeMirror": {
+          "title": "Node.js mirror",
+          "description": "Node.js mirror URL; defaults to saved configuration when omitted"
+        },
+        "/properties/useSaved": {
+          "title": "Use saved config",
+          "description": "When true, read missing fields from saved plugin configuration"
+        }
+      }
+    },
+    "test_proxy_connection": {
+      "description": "Test TCP/HTTP/SOCKS5 reachability and latency through the configured or specified proxy URL.",
+      "parameters": {
+        "/properties/proxyUrl": {
+          "title": "Proxy URL",
+          "description": "Proxy URL to test, or empty for direct connection; defaults to saved config if omitted"
+        },
+        "/properties/targetUrl": {
+          "title": "Target URL",
+          "description": "Target HTTP(S) URL to probe through the proxy, e.g. https://api.github.com"
+        }
+      }
+    }
+  }
+}

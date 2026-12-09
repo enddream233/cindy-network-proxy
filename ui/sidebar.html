@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>网络代理</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; min-width: 0; }
+    body {
+      margin: 0;
+      padding: 8px 6px 10px;
+      font: 12px/1.45 var(--font-sans, system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif);
+      color: var(--color-text-primary, CanvasText);
+      background: transparent;
+      overflow-x: hidden;
+    }
+    .stack { display: flex; flex-direction: column; gap: 8px; }
+    .section-title { font-size: 14px; font-weight: 700; margin: 0 2px; }
+    .card {
+      border: 1px solid var(--color-border-primary, rgba(127, 127, 127, 0.22));
+      border-radius: 10px;
+      background: var(--color-background-secondary, rgba(127, 127, 127, 0.05));
+      overflow: hidden;
+    }
+    .setting-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 11px 12px;
+    }
+    .setting-row + .setting-row,
+    .proxy-inputs + .setting-row,
+    .setting-row + .proxy-inputs { border-top: 1px solid var(--color-border-primary, rgba(127, 127, 127, 0.14)); }
+    .setting-row.no-top { border-top: none; padding-bottom: 5px; }
+    .setting-main { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+    .setting-title { font-size: 12.5px; font-weight: 600; }
+    .setting-desc { font-size: 11px; line-height: 1.4; color: var(--color-text-secondary, GrayText); }
+    .setting-side { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .setting-hint { font-size: 11px; color: var(--color-text-secondary, GrayText); flex-shrink: 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+    .muted-value { color: var(--color-text-secondary, GrayText); }
+    .status-line {
+      display: flex; align-items: center; gap: 7px;
+      padding: 0 12px 10px; font-size: 11.5px;
+      color: var(--color-text-secondary, GrayText);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(127, 127, 127, 0.45); flex-shrink: 0; }
+    .dot.on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15); }
+    .proxy-inputs {
+      display: grid; grid-template-columns: 86px minmax(0, 1fr) 64px;
+      gap: 6px; padding: 0 12px 11px;
+    }
+    input, select, textarea, button { font: inherit; color: inherit; max-width: 100%; }
+    .proxy-inputs select, .proxy-inputs input, .full-input {
+      width: 100%; padding: 6px 8px; border-radius: 7px;
+      border: 1px solid var(--color-border-primary, rgba(127, 127, 127, 0.28));
+      background: var(--color-background-primary, Canvas);
+      font-size: 11.5px;
+    }
+    .proxy-inputs input, .full-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .proxy-inputs select:focus, .proxy-inputs input:focus, .full-input:focus { outline: 2px solid #2563eb; outline-offset: -1px; }
+    .full-input { width: calc(100% - 24px); margin: 0 12px 11px; }
+    .action-row { display: flex; align-items: center; gap: 6px; padding: 0 12px 11px; }
+    .spacer { flex: 1; }
+    .btn, .pill {
+      padding: 5px 12px; border-radius: 999px;
+      border: 1px solid var(--color-border-primary, rgba(127, 127, 127, 0.28));
+      background: transparent; cursor: pointer; font-size: 11.5px; font-weight: 500; white-space: nowrap;
+    }
+    .pill { padding: 3px 9px; font-size: 11px; }
+    .btn:hover:not(:disabled), .pill:hover:not(:disabled) { background: rgba(127, 127, 127, 0.1); }
+    .btn:disabled, .pill:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .btn-primary:hover:not(:disabled) { opacity: 0.92; background: #2563eb; }
+    .divider { height: 1px; background: var(--color-border-primary, rgba(127, 127, 127, 0.16)); margin: 0 12px; }
+    .switch { position: relative; display: inline-block; width: 38px; height: 22px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; margin: 0; }
+    .slider {
+      position: absolute; inset: 0; cursor: pointer; border-radius: 999px;
+      background: var(--color-border-primary, rgba(127, 127, 127, 0.35));
+      transition: background-color 0.16s ease;
+    }
+    .slider::before {
+      content: ""; position: absolute; height: 16px; width: 16px; left: 3px; top: 3px;
+      border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      transition: transform 0.16s ease;
+    }
+    .switch input:checked + .slider { background: #2563eb; }
+    .switch input:checked + .slider::before { transform: translateX(16px); }
+    .switch input:disabled + .slider { opacity: 0.55; cursor: not-allowed; }
+    .status-banner {
+      font-size: 11px; padding: 6px 8px; border-radius: 7px;
+      border: 1px solid var(--color-border-primary, rgba(127, 127, 127, 0.22));
+      background: rgba(127, 127, 127, 0.05);
+      overflow-wrap: anywhere; margin: 0 12px 11px;
+    }
+    .status-banner[hidden] { display: none; }
+    .status-banner.ok { border-color: rgba(21, 128, 61, 0.35); background: rgba(21, 128, 61, 0.08); }
+    .status-banner.err { border-color: rgba(185, 28, 28, 0.35); background: rgba(185, 28, 28, 0.08); }
+    .status-banner.warn { border-color: rgba(180, 83, 9, 0.35); background: rgba(180, 83, 9, 0.08); }
+  </style>
+</head>
+<body>
+  <div class="stack">
+    <h2 class="section-title" id="lblSection">网络代理</h2>
+    <div class="card">
+      <div class="setting-row">
+        <div class="setting-main">
+          <div class="setting-title" id="lblEnable">启用独立代理（免 TUN）</div>
+          <div class="setting-desc" id="lblEnableDesc">默认关闭。不修改 Cindy 客户端文件，通过用户环境变量注入代理参数；之后每次启动 Cindy 与新终端自动生效。</div>
+        </div>
+        <label class="switch" aria-label="Enable proxy">
+          <input id="autoEnable" type="checkbox">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="status-line">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">当前未启用代理</span>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-title" id="lblServer">代理服务器</div>
+        <div class="setting-side">
+          <span id="serverValue" class="mono muted-value">—</span>
+          <button id="detectBtn" type="button" class="pill">自动检测</button>
+        </div>
+      </div>
+
+      <div class="proxy-inputs">
+        <select id="proxyScheme" aria-label="Proxy scheme">
+          <option value="http">HTTP</option>
+          <option value="https">HTTPS</option>
+          <option value="socks5">SOCKS5</option>
+          <option value="socks5h">SOCKS5H</option>
+        </select>
+        <input id="proxyHost" type="text" placeholder="127.0.0.1" maxlength="255" autocomplete="off" aria-label="Proxy host">
+        <input id="proxyPort" type="text" inputmode="numeric" placeholder="7891" maxlength="5" autocomplete="off" aria-label="Proxy port">
+      </div>
+
+      <div class="setting-row no-top">
+        <div class="setting-title" id="lblNoProxy">不走代理的地址（NO_PROXY）</div>
+        <div class="setting-hint" id="lblNoProxyHint">会自动保留 localhost、127.0.0.1、::1</div>
+      </div>
+      <input id="bypassRules" class="full-input" type="text" placeholder="localhost,127.0.0.1,::1" maxlength="4096" autocomplete="off">
+
+      <div class="action-row">
+        <button id="testBtn" type="button" class="btn">测试连通性</button>
+        <button id="saveBtn" type="button" class="btn">保存设置</button>
+        <span class="spacer"></span>
+        <button id="applyBtn" type="button" class="btn btn-primary">立即生效</button>
+      </div>
+
+      <div id="status" class="status-banner" role="status" hidden></div>
+
+      <div class="divider"></div>
+
+      <div class="setting-row">
+        <div class="setting-main">
+          <div class="setting-title" id="lblHttp1">强制 HTTP/1.1（缓解 EOF）</div>
+          <div class="setting-desc" id="lblHttp1Desc">给 Cindy 启动参数注入 --disable-http2，禁用 HTTP/2 长连接复用，缓解部分代理网关下停顿后的断连。</div>
+        </div>
+        <label class="switch" aria-label="Force HTTP/1.1">
+          <input id="http1Compat" type="checkbox">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { App } from '@modelcontextprotocol/ext-apps';
+
+    const app = new App({ name: 'Network Proxy', version: '2.0.6' }, {}, { autoResize: true });
+    const lifetime = new AbortController();
+    const $ = (id) => document.querySelector('#' + id);
+
+    const I18N = {
+      'zh-CN': {
+        section: '网络代理',
+        enable: '启用独立代理（免 TUN）',
+        enableDesc: '默认关闭。不修改 Cindy 客户端文件，通过用户环境变量注入代理参数；之后每次启动 Cindy 与新终端自动生效。',
+        notApplied: '当前未启用代理',
+        applied: '当前用户环境已通过代理运行 ({url})',
+        server: '代理服务器',
+        detect: '自动检测',
+        noProxy: '不走代理的地址（NO_PROXY）',
+        noProxyHint: '会自动保留 localhost、127.0.0.1、::1',
+        test: '测试连通性',
+        save: '保存设置',
+        apply: '立即生效',
+        http1: '强制 HTTP/1.1（缓解 EOF）',
+        http1Desc: '给 Cindy 启动参数注入 --disable-http2，禁用 HTTP/2 长连接复用，缓解部分代理网关下停顿后的断连。',
+        detecting: '正在检测…',
+        detected: '已检测到 {url}',
+        none: '未检测到可用代理',
+        testing: '正在测试连通性…',
+        saving: '正在保存…',
+        applying: '正在应用…',
+        saved: '设置已保存',
+        appliedOk: '已写入用户环境变量，新启动的 Cindy 与终端将生效。',
+        autoOn: '已开启自动代理，之后每次启动 Cindy 都会自动生效。',
+        autoOff: '已关闭自动代理，并清除代理环境变量。',
+        hostRequired: '请先填写代理主机地址',
+        forceHint: '再次点击「立即生效」将强制应用',
+      },
+      en: {
+        section: 'Network Proxy',
+        enable: 'Enable standalone proxy (no TUN)',
+        enableDesc: 'Off by default. Does not modify Cindy client files; injects proxy settings through user environment variables so every Cindy startup and new terminal inherits them.',
+        notApplied: 'Proxy is not enabled',
+        applied: 'User environment is running through the proxy ({url})',
+        server: 'Proxy server',
+        detect: 'Auto-detect',
+        noProxy: 'Addresses that bypass the proxy (NO_PROXY)',
+        noProxyHint: 'localhost, 127.0.0.1 and ::1 are always kept',
+        test: 'Test connection',
+        save: 'Save settings',
+        apply: 'Apply now',
+        http1: 'Force HTTP/1.1 (mitigate EOF)',
+        http1Desc: 'Injects --disable-http2 into Cindy launch arguments, disabling HTTP/2 connection reuse to mitigate disconnects behind some proxy gateways.',
+        detecting: 'Detecting…',
+        detected: 'Detected {url}',
+        none: 'No proxy detected',
+        testing: 'Testing connection…',
+        saving: 'Saving…',
+        applying: 'Applying…',
+        saved: 'Settings saved',
+        appliedOk: 'Applied to user environment variables. New Cindy processes and terminals will use them.',
+        autoOn: 'Auto proxy enabled; it will apply on every Cindy startup.',
+        autoOff: 'Auto proxy disabled and proxy environment variables cleared.',
+        hostRequired: 'Enter a proxy host first',
+        forceHint: 'Click "Apply now" again to force apply',
+      },
+    };
+
+    let lang = 'zh-CN';
+    let state = null;
+    let busy = false;
+    let forceNextApply = false;
+
+    function t(key) {
+      const dict = lang.startsWith('zh') ? I18N['zh-CN'] : I18N.en;
+      return dict[key] || I18N.en[key] || key;
+    }
+
+    function applyI18n() {
+      $('lblSection').textContent = t('section');
+      $('lblEnable').textContent = t('enable');
+      $('lblEnableDesc').textContent = t('enableDesc');
+      $('lblServer').textContent = t('server');
+      $('detectBtn').textContent = t('detect');
+      $('lblNoProxy').textContent = t('noProxy');
+      $('lblNoProxyHint').textContent = t('noProxyHint');
+      $('testBtn').textContent = t('test');
+      $('saveBtn').textContent = t('save');
+      $('applyBtn').textContent = t('apply');
+      $('lblHttp1').textContent = t('http1');
+      $('lblHttp1Desc').textContent = t('http1Desc');
+      renderStatusLine();
+    }
+
+    function applyHostTheme(context) {
+      if (!context) return;
+      if (context.theme) document.documentElement.style.colorScheme = context.theme;
+      for (const [k, v] of Object.entries(context.styles?.variables ?? {})) {
+        document.documentElement.style.setProperty(k, v);
+      }
+      if (typeof context.locale === 'string' && context.locale) {
+        lang = context.locale;
+        applyI18n();
+      }
+    }
+
+    function showBanner(text, kind) {
+      const el = $('status');
+      if (!text) {
+        el.hidden = true;
+        el.textContent = '';
+        el.className = 'status-banner';
+        return;
+      }
+      el.hidden = false;
+      el.textContent = text;
+      el.className = ('status-banner ' + (kind || '')).trim();
+    }
+
+    function setBusy(next) {
+      busy = next;
+      ['applyBtn', 'testBtn', 'saveBtn', 'detectBtn', 'autoEnable', 'http1Compat', 'proxyScheme', 'proxyHost', 'proxyPort', 'bypassRules'].forEach((id) => {
+        const el = $(id);
+        if (el) el.disabled = next;
+      });
+    }
+
+    function ensureSchemeOption(scheme) {
+      const select = $('proxyScheme');
+      if (!scheme) return;
+      if (!Array.from(select.options).some((opt) => opt.value === scheme)) {
+        const opt = document.createElement('option');
+        opt.value = scheme;
+        opt.textContent = scheme.toUpperCase();
+        select.appendChild(opt);
+      }
+    }
+
+    function parseProxyUrl(raw) {
+      const value = String(raw || '').trim();
+      if (!value) return { scheme: 'http', host: '', port: '' };
+      try {
+        const parsed = new URL(value);
+        return {
+          scheme: parsed.protocol.replace(':', ''),
+          host: parsed.hostname.replace(/^\[|\]$/g, ''),
+          port: parsed.port || '',
+        };
+      } catch {
+        return { scheme: 'http', host: '', port: '' };
+      }
+    }
+
+    function composeProxyUrl() {
+      const scheme = $('proxyScheme').value || 'http';
+      const host = $('proxyHost').value.trim();
+      const port = $('proxyPort').value.trim();
+      if (!host) return '';
+      const hostPart = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+      return `${scheme}://${hostPart}${port ? `:${port}` : ''}`;
+    }
+
+    function updateServerValue() {
+      $('serverValue').textContent = composeProxyUrl() || '—';
+    }
+
+    function renderStatusLine() {
+      const applied = state?.system?.userEnv?.HTTP_PROXY || '';
+      const dot = $('statusDot');
+      const text = $('statusText');
+      if (applied) {
+        dot.classList.add('on');
+        text.textContent = t('applied').replace('{url}', applied);
+      } else {
+        dot.classList.remove('on');
+        text.textContent = t('notApplied');
+      }
+    }
+
+    function render(data) {
+      if (!data) return;
+      state = { ...state, ...data };
+      if (typeof data.locale === 'string' && data.locale) {
+        lang = data.locale;
+        applyI18n();
+      }
+      const cfg = data.config || {};
+      const parts = parseProxyUrl(cfg.proxyUrl);
+      ensureSchemeOption(parts.scheme);
+      $('proxyScheme').value = parts.scheme;
+      $('proxyHost').value = parts.host;
+      $('proxyPort').value = parts.port;
+      $('bypassRules').value = cfg.bypassRules || '';
+      $('http1Compat').checked = Boolean(cfg.http1Compat);
+      $('autoEnable').checked = Boolean(cfg.autoEnable);
+      updateServerValue();
+      renderStatusLine();
+    }
+
+    function formValues() {
+      return {
+        http1Compat: $('http1Compat').checked,
+        proxyUrl: composeProxyUrl(),
+        bypassRules: $('bypassRules').value,
+        activePresetId: state?.config?.activePresetId || 'direct',
+      };
+    }
+
+    async function callTool(name, args) {
+      const result = await app.callServerTool(
+        { name, arguments: args },
+        { timeout: 30 * 60 * 1000, maxTotalTimeout: 30 * 60 * 1000, signal: lifetime.signal },
+      );
+      if (result.isError) {
+        const msg = result.content?.find((b) => b.type === 'text')?.text || '操作失败';
+        throw new Error(msg);
+      }
+      return result.structuredContent;
+    }
+
+    async function refresh() {
+      if (busy) return;
+      setBusy(true);
+      try {
+        const data = await callTool('get_proxy_status', {});
+        render(data);
+      } catch (err) {
+        showBanner(err.message || '加载失败', 'err');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    ['proxyScheme', 'proxyHost', 'proxyPort'].forEach((id) => {
+      $(id).addEventListener('input', updateServerValue);
+      $(id).addEventListener('change', updateServerValue);
+    });
+
+    $('detectBtn').onclick = async () => {
+      if (busy) return;
+      setBusy(true);
+      showBanner(t('detecting'), '');
+      try {
+        const data = await callTool('get_proxy_status', {});
+        render(data);
+        const first = Array.isArray(data.detected) && data.detected.length ? data.detected[0] : null;
+        if (first) {
+          const parts = parseProxyUrl(first.url);
+          ensureSchemeOption(parts.scheme);
+          $('proxyScheme').value = parts.scheme;
+          $('proxyHost').value = parts.host;
+          $('proxyPort').value = parts.port;
+          updateServerValue();
+          showBanner(t('detected').replace('{url}', first.url), 'ok');
+        } else {
+          showBanner(t('none'), 'warn');
+        }
+      } catch (err) {
+        showBanner(err.message || '检测失败', 'err');
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    $('saveBtn').onclick = async () => {
+      if (busy) return;
+      setBusy(true);
+      showBanner(t('saving'), '');
+      try {
+        await callTool('save_proxy_config', formValues());
+        showBanner(t('saved'), 'ok');
+      } catch (err) {
+        showBanner(err.message || '保存失败', 'err');
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    $('applyBtn').onclick = async () => {
+      if (busy) return;
+      setBusy(true);
+      showBanner(t('applying'), '');
+      try {
+        const values = formValues();
+        await callTool('save_proxy_config', values);
+        const res = await callTool('apply_proxy_env', { action: 'apply', ...values, force: forceNextApply });
+        forceNextApply = false;
+        render(res);
+        showBanner(t('appliedOk'), 'ok');
+      } catch (err) {
+        const msg = err.message || '应用失败';
+        if (msg.includes('无法连接') || /unreachable/i.test(msg)) {
+          forceNextApply = true;
+          showBanner(`${msg} · ${t('forceHint')}`, 'warn');
+        } else {
+          forceNextApply = false;
+          showBanner(msg, 'err');
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    $('testBtn').onclick = async () => {
+      if (busy) return;
+      setBusy(true);
+      showBanner(t('testing'), '');
+      try {
+        const res = await callTool('test_proxy_connection', {
+          proxyUrl: composeProxyUrl(),
+          targetUrl: state?.config?.targetUrl,
+        });
+        const tr = res?.testResult;
+        showBanner(tr?.reachable ? (tr.message || 'OK') : (tr?.error || 'Connection failed'), tr?.reachable ? 'ok' : 'err');
+      } catch (err) {
+        showBanner(err.message || '测试失败', 'err');
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    $('autoEnable').onchange = async () => {
+      const enabled = $('autoEnable').checked;
+      if (busy) {
+        $('autoEnable').checked = !enabled;
+        return;
+      }
+      if (enabled && !composeProxyUrl()) {
+        $('autoEnable').checked = false;
+        showBanner(t('hostRequired'), 'err');
+        return;
+      }
+      setBusy(true);
+      showBanner(t('applying'), '');
+      try {
+        await callTool('save_proxy_config', formValues());
+        const res = await callTool('set_proxy_auto_enable', { enabled });
+        render(res);
+        showBanner(enabled ? t('autoOn') : t('autoOff'), 'ok');
+      } catch (err) {
+        $('autoEnable').checked = !enabled;
+        showBanner(err.message || '操作失败', 'err');
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    $('http1Compat').onchange = async () => {
+      try {
+        await callTool('save_proxy_config', { http1Compat: $('http1Compat').checked });
+      } catch {
+        // ignore inline save errors
+      }
+    };
+
+    app.ontoolresult = (result) => {
+      if (result?.structuredContent) render(result.structuredContent);
+    };
+    app.onhostcontextchanged = () => applyHostTheme(app.getHostContext() ?? {});
+    app.onteardown = async () => {
+      lifetime.abort();
+      return {};
+    };
+
+    try {
+      applyI18n();
+      await app.connect();
+      applyHostTheme(app.getHostContext() ?? {});
+      await refresh();
+    } catch {
+      showBanner('无法连接 Cindy 宿主', 'err');
+    }
+  </script>
+</body>
+</html>

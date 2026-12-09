@@ -1,0 +1,81 @@
+{
+  "name": "网络代理",
+  "description": "在 Cindy 侧边栏配置 HTTP/HTTPS/SOCKS5 代理、绕过规则、HTTP/1.1 兼容性及 Node.js 下载镜像，支持连通性测速与写入用户环境变量。",
+  "whenToUse": "需要查看、配置、测试网络代理（HTTP/HTTPS/SOCKS5）、代理绕过规则（NO_PROXY）、HTTP/1.1 兼容开关或 Node.js 下载镜像时使用。",
+  "tools": {
+    "get_proxy_status": {
+      "description": "读取已保存的代理配置、预设、Windows 系统代理设置以及当前用户级/进程代理环境变量。"
+    },
+    "save_proxy_config": {
+      "description": "校验并保存代理配置与预设到插件存储，不修改操作系统环境变量。",
+      "parameters": {
+        "/properties/http1Compat": {
+          "title": "HTTP/1.1 兼容性",
+          "description": "是否启用 HTTP/1.1 兼容模式"
+        },
+        "/properties/proxyUrl": {
+          "title": "HTTP 代理地址",
+          "description": "HTTP、HTTPS、SOCKS、SOCKS4a、SOCKS5 或 SOCKS5h 代理地址，留空表示使用系统默认"
+        },
+        "/properties/bypassRules": {
+          "title": "代理绕过规则",
+          "description": "用逗号、分号或换行符分隔的主机或网段规则"
+        },
+        "/properties/nodeMirror": {
+          "title": "Node.js 下载镜像",
+          "description": "可选，nodejs.org/dist 的镜像副本地址"
+        },
+        "/properties/activePresetId": {
+          "title": "当前预设 ID",
+          "description": "当前选中预设的标识"
+        },
+        "/properties/presets": {
+          "title": "预设列表",
+          "description": "已保存的自定义预设列表"
+        }
+      }
+    },
+    "apply_proxy_env": {
+      "description": "写入或清除用户级代理环境变量（HTTP_PROXY、HTTPS_PROXY、ALL_PROXY、NO_PROXY、NODEJS_ORG_MIRROR），并生成终端与启动命令。",
+      "parameters": {
+        "/properties/action": {
+          "title": "操作类型",
+          "description": "apply 写入用户环境变量，clear 清除代理环境变量"
+        },
+        "/properties/http1Compat": {
+          "title": "HTTP/1.1 兼容性",
+          "description": "是否在生成的 Cindy 启动参数中包含 --disable-http2"
+        },
+        "/properties/proxyUrl": {
+          "title": "HTTP 代理地址",
+          "description": "要应用的代理地址；省略时读取已保存配置"
+        },
+        "/properties/bypassRules": {
+          "title": "代理绕过规则",
+          "description": "转为 NO_PROXY 的绕过规则；省略时读取已保存配置"
+        },
+        "/properties/nodeMirror": {
+          "title": "Node.js 下载镜像",
+          "description": "Node.js 下载镜像地址；省略时读取已保存配置"
+        },
+        "/properties/useSaved": {
+          "title": "使用已保存配置",
+          "description": "为 true 时从插件已保存配置补全未传入字段"
+        }
+      }
+    },
+    "test_proxy_connection": {
+      "description": "通过当前配置或指定的代理地址测试 TCP/HTTP/SOCKS5 连通性与延迟。",
+      "parameters": {
+        "/properties/proxyUrl": {
+          "title": "代理地址",
+          "description": "要测试的代理地址，留空表示直连；省略时使用已保存配置"
+        },
+        "/properties/targetUrl": {
+          "title": "测试目标 URL",
+          "description": "要探测的目标 HTTP(S) 地址，例如 https://api.github.com"
+        }
+      }
+    }
+  }
+}

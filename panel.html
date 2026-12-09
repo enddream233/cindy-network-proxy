@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Network Proxy</title>
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <div id="wrap" class="wrap">
+    <section class="section">
+      <h2 class="section-title" data-i18n="sectionTitle">网络代理</h2>
+
+      <div class="card">
+        <div class="setting-row">
+          <div class="setting-main">
+            <div class="setting-title" data-i18n="enableTitle">启用独立代理（免 TUN）</div>
+            <div class="setting-desc" data-i18n="enableDesc">默认关闭。不修改 Cindy 客户端文件，通过用户环境变量注入代理参数；之后每次启动 Cindy 与新终端自动生效。</div>
+          </div>
+          <label class="switch" aria-label="Enable proxy">
+            <input id="autoEnable" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="status-line">
+          <span id="statusDot" class="dot"></span>
+          <span id="statusText" data-i18n="statusNotApplied">当前未启用代理</span>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-title" data-i18n="serverTitle">代理服务器</div>
+          <div class="setting-side">
+            <span id="serverValue" class="mono muted-value">—</span>
+            <button id="detectBtn" type="button" class="pill" data-i18n="detectBtn">自动检测</button>
+          </div>
+        </div>
+
+        <div class="proxy-inputs">
+          <select id="proxyScheme" aria-label="Proxy scheme">
+            <option value="http">HTTP</option>
+            <option value="https">HTTPS</option>
+            <option value="socks5">SOCKS5</option>
+            <option value="socks5h">SOCKS5H</option>
+          </select>
+          <input id="proxyHost" type="text" placeholder="127.0.0.1" maxlength="255" autocomplete="off" aria-label="Proxy host">
+          <input id="proxyPort" type="text" inputmode="numeric" placeholder="7891" maxlength="5" autocomplete="off" aria-label="Proxy port">
+        </div>
+
+        <div class="setting-row no-top">
+          <div class="setting-title" data-i18n="noProxyTitle">不走代理的地址（NO_PROXY）</div>
+          <div class="setting-hint" data-i18n="noProxyHint">会自动保留 localhost、127.0.0.1、::1</div>
+        </div>
+        <input id="bypassRules" class="full-input" type="text" placeholder="localhost,127.0.0.1,::1" maxlength="4096" autocomplete="off">
+
+        <div class="setting-row">
+          <div class="setting-main">
+            <div class="setting-title" data-i18n="authTitle">代理认证（可选）</div>
+            <div class="setting-desc" data-i18n="authDesc">密码交给系统安全存储，并且只绑定到下方这个协议、主机和端口。</div>
+          </div>
+        </div>
+        <div class="proxy-inputs auth-inputs">
+          <input id="proxyUsername" type="text" placeholder="Username" maxlength="128" autocomplete="off" aria-label="Proxy username" data-i18n-placeholder="usernamePlaceholder">
+          <input id="proxyPassword" type="password" placeholder="Password" maxlength="512" autocomplete="new-password" aria-label="Proxy password" data-i18n-placeholder="passwordPlaceholder">
+        </div>
+        <div class="auth-meta">
+          <span class="setting-hint" id="passwordState">未保存密码</span>
+          <button id="clearPasswordBtn" type="button" class="pill" hidden data-i18n="clearPassword">清除密码</button>
+        </div>
+        <div class="setting-row no-top">
+          <div class="setting-main">
+            <div class="setting-title" data-i18n="allowInsecureTitle">明文代理单独确认</div>
+            <div class="setting-desc" data-i18n="allowInsecureDesc">HTTP 与 SOCKS 的代理认证是明文发送的，同一链路上的程序可以读到密码。开启后每次测试都会先显示代理地址和风险。</div>
+          </div>
+          <label class="switch" aria-label="Allow plaintext proxy authentication">
+            <input id="allowInsecureAuth" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-main">
+            <div class="setting-title" data-i18n="http1Title">强制 HTTP/1.1（缓解 EOF）</div>
+            <div class="setting-desc" data-i18n="http1Desc">给 Cindy 启动参数注入 --disable-http2，禁用 HTTP/2 长连接复用，缓解部分代理网关下停顿后的断连。</div>
+          </div>
+          <label class="switch" aria-label="Force HTTP/1.1">
+            <input id="http1Compat" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="action-row">
+          <button id="testBtn" type="button" class="btn" data-i18n="testBtn">测试连通性</button>
+          <button id="saveBtn" type="button" class="btn" data-i18n="saveBtn">保存设置</button>
+          <span class="spacer"></span>
+          <button id="applyBtn" type="button" class="btn btn-primary" data-i18n="applyBtn">立即生效</button>
+        </div>
+
+        <div id="statusBanner" class="status-banner" role="status" hidden></div>
+      </div>
+    </section>
+  </div>
+  <script src="/panel.js"></script>
+</body>
+</html>

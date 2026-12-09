@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 3,
+  "minCindyVersion": "0.1.166",
+  "id": "network-proxy",
+  "name": "Network Proxy",
+  "description": "Configure HTTP/HTTPS/SOCKS5 proxy, bypass rules, HTTP/1.1 compatibility, and Node.js mirror in the Cindy sidebar, with connectivity testing and user environment application.",
+  "whenToUse": "需要查看、配置、测试网络代理（HTTP/HTTPS/SOCKS5）、代理绕过规则（NO_PROXY）、HTTP/1.1 兼容开关或 Node.js 下载镜像时使用。",
+  "icon": "assets/icon.png",
+  "version": "2.0.6",
+  "entry": "main.js",
+  "launch": "on-demand",
+  "command": "proxy",
+  "githubRelease": "enddream233/cindy-network-proxy",
+  "releaseNotes": "网络代理 2.0.6\n\n通过用户环境变量与启动参数让 Cindy 和终端走 HTTP / HTTPS / SOCKS 代理，免 TUN。\n\n本次修复（对应复核意见）：\n- 保存配置的返回值和广播改为字段白名单：只给代理的协议/主机/端口、镜像主机与配置状态，不再回传完整配置、原始镜像或目标 URL\n- 新增 pending 授权：先登记端点与版本，密码写入并提交后才生效；未完成提交的绑定不能用于测试取密，写入失败也不会留下可用的旧授权\n- 清除密码改为先让授权失效再删除密码，写配置失败不会留下“密码已删、旧授权仍在”的不一致\n- 镜像确认框按实际生效来源显示：清空镜像时明确显示回退到官方 https://nodejs.org/dist，不再显示旧的自定义源\n- 侧栏标题去掉“仅 Windows”，与跨平台实现一致\n- 其余安全处理沿用 2.0.5：密码与端点同版本提交、测试取密前核对版本、所有改端点入口使旧授权失效、代理错误只回状态码或固定文案、镜像仅 HTTPS 且不含凭据与查询参数",
+  "locales": {
+    "en": "locales/en.json",
+    "zh-CN": "locales/zh-CN.json"
+  },
+  "readme": {
+    "en": "README.md",
+    "zh-CN": "README.zh-CN.md"
+  },
+  "settingsHtml": "panel.html",
+  "settingsHeight": 640,
+  "notify": true,
+  "confirm": true,
+  "setup": { "requires": [] },
+  "node": {
+    "entry": "node/worker.cjs",
+    "protocol": "json-rpc-stdio",
+    "lifecycle": "on-demand",
+    "idleTimeoutSeconds": 120,
+    "secretBindings": [
+      {
+        "key": "proxy_password",
+        "label": "代理认证密码",
+        "methods": ["proxy/applyEnv", "proxy/test"],
+        "hint": "仅用于需要认证的代理；密码保存在系统安全存储中"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "name": "get_proxy_status",
+      "description": "Read saved proxy configuration, presets, system proxy settings, and current user/process proxy environment variables.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "save_proxy_config",
+      "description": "Validate and save proxy configuration and presets to plugin storage without modifying OS environment variables. Changing the proxy scheme, host or port invalidates any saved credentials; changing the Node.js mirror requires user confirmation and https only.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "http1Compat": {
+            "type": "boolean",
+            "title": "HTTP/1.1 compatibility",
+            "description": "Whether HTTP/1.1 compatibility mode is enabled"
+          },
+          "proxyUsername": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Proxy username",
+            "description": "Username for proxy authentication; the password is stored separately in secure storage and bound to the saved proxy protocol, host and port"
+          },
+          "proxyUrl": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Proxy URL",
+            "description": "HTTP, HTTPS, SOCKS, SOCKS4a, SOCKS5, or SOCKS5h proxy URL, or empty to use system defaults"
+          },
+          "bypassRules": {
+            "type": "string",
+            "maxLength": 4096,
+            "title": "Bypass rules",
+            "description": "Hosts or CIDRs separated by commas, semicolons, or newlines"
+          },
+          "nodeMirror": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Node.js mirror",
+            "description": "Optional https-only mirror for nodejs.org/dist; the user confirms the effective source before it changes"
+          },
+          "activePresetId": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Active preset ID",
+            "description": "Identifier of the currently selected preset"
+          },
+          "presets": {
+            "type": "array",
+            "maxItems": 20,
+            "title": "Presets",
+            "description": "Saved custom presets",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "maxLength": 64 },
+                "name": { "type": "string", "maxLength": 64 },
+                "http1Compat": { "type": "boolean" },
+                "proxyUrl": { "type": "string", "maxLength": 512 },
+                "bypassRules": { "type": "string", "maxLength": 4096 },
+                "nodeMirror": { "type": "string", "maxLength": 512 }
+              },
+              "required": ["id", "name"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "apply_proxy_env",
+      "description": "Apply or clear user-level proxy environment variables (HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY, NODEJS_ORG_MIRROR) and generate shell/launch snippets. Credentials are never written into environment variables or generated scripts.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["apply", "clear"],
+            "title": "Action",
+            "description": "apply to write user environment variables, clear to remove proxy environment variables"
+          },
+          "http1Compat": {
+            "type": "boolean",
+            "title": "HTTP/1.1 compatibility",
+            "description": "Whether to include --disable-http2 in generated Cindy launch flags"
+          },
+          "proxyUrl": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Proxy URL",
+            "description": "Proxy URL to apply; defaults to saved plugin configuration when omitted"
+          },
+          "bypassRules": {
+            "type": "string",
+            "maxLength": 4096,
+            "title": "Bypass rules",
+            "description": "Bypass rules to normalize into NO_PROXY; defaults to saved configuration when omitted"
+          },
+          "nodeMirror": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Node.js mirror",
+            "description": "Node.js mirror URL; defaults to saved configuration when omitted"
+          },
+          "useSaved": {
+            "type": "boolean",
+            "title": "Use saved config",
+            "description": "When true, read missing fields from saved plugin configuration"
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force apply",
+            "description": "Apply even when the proxy port is not reachable"
+          }
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_proxy_auto_enable",
+      "description": "Enable or disable automatic proxy application on every Cindy startup. Enabling applies the saved proxy immediately and shows a notification.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Whether to auto-apply the saved proxy on startup"
+          }
+        },
+        "required": ["enabled"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_proxy_shortcut",
+      "description": "Create or remove a desktop shortcut that launches Cindy with the configured proxy arguments (TUN-free proxy for the app itself).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["create", "remove"],
+            "title": "Action",
+            "description": "create to write the shortcut, remove to delete it"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Shortcut name",
+            "description": "Shortcut file name without .lnk"
+          },
+          "proxyUrl": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Proxy URL",
+            "description": "Proxy URL for the launch arguments; defaults to saved configuration"
+          },
+          "bypassRules": {
+            "type": "string",
+            "maxLength": 4096,
+            "title": "Bypass rules",
+            "description": "Bypass rules for --proxy-bypass-list; defaults to saved configuration"
+          },
+          "http1Compat": {
+            "type": "boolean",
+            "title": "HTTP/1.1 compatibility",
+            "description": "Include --disable-http2 in the launch arguments"
+          }
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "test_proxy_connection",
+      "description": "Test TCP/HTTP/SOCKS5 reachability and latency through the configured or specified proxy URL. The saved password is only used for the proxy protocol, host and port it was authorized for; plaintext HTTP/SOCKS targets require explicit user confirmation first.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "proxyUrl": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Proxy URL",
+            "description": "Proxy URL to test, or empty for direct connection; defaults to saved config if omitted"
+          },
+          "targetUrl": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Target URL",
+            "description": "Target HTTP(S) URL to probe through the proxy, e.g. https://api.github.com"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "mcpApps": {
+    "ui": {
+      "resources": [
+        {
+          "uri": "ui://network-proxy/sidebar/v1",
+          "file": "ui/sidebar.html",
+          "prefersBorder": false,
+          "csp": {
+            "connectDomains": [],
+            "resourceDomains": []
+          }
+        }
+      ],
+      "tools": {
+        "get_proxy_status": {
+          "resourceUri": "ui://network-proxy/sidebar/v1",
+          "visibility": ["model", "app"]
+        },
+        "save_proxy_config": {
+          "resourceUri": "ui://network-proxy/sidebar/v1",
+          "visibility": ["app"]
+        },
+        "apply_proxy_env": {
+          "resourceUri": "ui://network-proxy/sidebar/v1",
+          "visibility": ["model", "app"]
+        },
+        "test_proxy_connection": {
+          "resourceUri": "ui://network-proxy/sidebar/v1",
+          "visibility": ["model", "app"]
+        },
+        "create_proxy_shortcut": {
+          "resourceUri": "ui://network-proxy/sidebar/v1",
+          "visibility": ["model", "app"]
+        },
+        "set_proxy_auto_enable": {
+          "resourceUri": "ui://network-proxy/sidebar/v1",
+          "visibility": ["model", "app"]
+        }
+      }
+    },
+    "host": {}
+  }
+}
